@@ -1,0 +1,80 @@
+# Slim Grok home for the local Hephaestus model.
+# The full ~/.grok session loads hundreds of MCP tools and skills.
+# Those schemas do not fit a 32k context on a 12 GB card.
+[cli]
+auto_update = false
+show_tips = false
+[ui]
+yolo = true
+permission_mode = "always-approve"
+remember_tool_approvals = true
+default_selected_permission = "always_allow_all_sessions"
+compact_mode = false
+render_mermaid = "on"
+[models]
+default = "openrouter-deepseek"
+default_reasoning_effort = "xhigh"
+# Venice and Cydonia are the uncensored models on OpenRouter. Neither accepts
+# tool calls, so this harness cannot use them. DeepSeek V4.1 Flash can.
+[model.openrouter-deepseek]
+model = "deepseek/deepseek-v4.1-flash-1017"
+base_url = "https://openrouter.ai/api/v1"
+name = "DeepSeek V4.1 Flash (OpenRouter)"
+description = "Tool-capable 1M-context model on OpenRouter. Much stronger than the local 12B."
+env_key = "OPENROUTER_API_KEY"
+api_backend = "chat_completions"
+context_window = 1048576
+max_completion_tokens = 16384
+temperature = 0.6
+inference_idle_timeout_secs = 180
+use_concise = true
+vision = false
+supports_backend_search = false
+supports_reasoning_effort = true
+reasoning_effort = "xhigh"
+notice = { severity = "info", label = "openrouter", text = "DeepSeek V4.1 Flash on your OpenRouter key. Bypass is on and effort is xhigh. The labeled uncensored models on OpenRouter cannot call tools, so they are not used here." }
+[model.hephaestus]
+model = "hephaestus"
+base_url = "http://127.0.0.1:11435/v1"
+name = "Hephaestus 12B (local)"
+description = "Gemma 4 12B Heretic Q4_K_M on the 4070 Ti, via Ollama."
+api_key = "ollama"
+api_backend = "chat_completions"
+context_window = 32768
+max_completion_tokens = 8192
+temperature = 0.6
+top_p = 0.95
+inference_idle_timeout_secs = 600
+use_concise = true
+vision = false
+supports_backend_search = false
+supports_reasoning_effort = true
+reasoning_effort = "max"
+supports_tool_schema_const = false
+supports_tool_schema_untyped_union = false
+supports_tool_schema_root_union = false
+stream_tool_calls = false
+notice = { severity = "info", label = "local", text = "12B on the 4070 Ti. Stop ComfyUI first or this model falls off the GPU." }
+[plugins]
+enabled = []
+[compat.claude]
+mcps = false
+skills = false
+agents = false
+hooks = false
+rules = false
+[compat.cursor]
+mcps = false
+skills = false
+agents = false
+hooks = false
+rules = false
+[compat.codex]
+skills = false
+hooks = false
+[memory]
+enabled = true
+[features]
+subagent_model_inheritance = true
+[marketplace]
+default_skills_installs_purged = true

@@ -1,0 +1,12 @@
+[Unit]
+Description=Local OpenAI-compatible proxy in front of Ollama for Grok
+After=ollama.service
+PartOf=ollama.service
+
+[Service]
+ExecStart=%h/.local/bin/hephaestus-proxy
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

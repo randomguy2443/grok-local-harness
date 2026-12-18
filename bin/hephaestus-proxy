@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Forward OpenAI-compatible calls to Ollama.
+
+If the caller does not set a reasoning effort, this sends max, the highest
+level Ollama accepts (minimal through max). An effort the caller did set
+is left alone.
+"""
+
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import urllib.error
+import urllib.request
+
+UPSTREAM = "http://127.0.0.1:11434"
+BIND = ("127.0.0.1", 11435)
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        self._forward()
+
+    def do_POST(self):
+        self._forward()
+
+    def do_DELETE(self):
+        self._forward()
+
+    def _forward(self):
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        body = self.rfile.read(length) if length else b""
+        path = self.path
+        if self.command == "POST" and body and path.split("?", 1)[0].rstrip("/").endswith("/chat/completions"):
+            try:
+                data = json.loads(body)
+            except json.JSONDecodeError:
+                data = None
+            if isinstance(data, dict):
+                if not data.get("reasoning_effort"):
+                    data["reasoning_effort"] = "max"
+                    body = json.dumps(data).encode()
+
+        req = urllib.request.Request(UPSTREAM + path, data=body or None, method=self.command)
+        for key, value in self.headers.items():
+            if key.lower() in ("host", "content-length", "transfer-encoding"):
+                continue
+            req.add_header(key, value)
+        if body:
+            req.add_header("Content-Length", str(len(body)))
+
+        try:
+            resp = urllib.request.urlopen(req, timeout=900)
+        except urllib.error.HTTPError as err:
+            payload = err.read()
+            self.send_response(err.code)
+            self.send_header("Content-Type", err.headers.get("Content-Type", "application/json"))
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        except Exception as err:
+            payload = json.dumps({"error": str(err)}).encode()
+            self.send_response(502)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+
+        self.send_response(resp.status)
+        for key, value in resp.headers.items():
+            if key.lower() in ("transfer-encoding", "content-length", "connection"):
+                continue
+            self.send_header(key, value)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        try:
+            while True:
+                chunk = resp.read(16384)
+                if not chunk:
+                    break
+                self.wfile.write(f"{len(chunk):X}\r\n".encode())
+                self.wfile.write(chunk)
+                self.wfile.write(b"\r\n")
+                self.wfile.flush()
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
+        finally:
+            resp.close()
+
+    def log_message(self, fmt, *args):
+        return
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(BIND, Handler).serve_forever()
